@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choosing a Statistical Test – Interactive Decision Tree (ESS)</title>
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] }, svg: { fontCache: 'global' }, startup: { typeset: false } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --ink:#1d2433; --muted:#5b6475; --line:#d5d9e0;
+  --red:#b3121b; --red-soft:#fbe9ea; --slate:#3f4f66; --amber:#f6c344; --amber-deep:#c9930a;
+  --accent:#1f6feb; --good:#17803d; --good-soft:#e7f5ec; --warn:#9a5b00; --warn-soft:#fff4e0;
+  --radius:12px; --shadow:0 6px 24px rgba(20,30,50,.12);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{padding:22px 24px 8px;max-width:1300px;margin:0 auto}
+h1{font-size:1.6rem;margin:0 0 4px}
+header p{margin:0;color:var(--muted)}
+nav.tabs{display:flex;gap:8px;flex-wrap:wrap;max-width:1300px;margin:14px auto 0;padding:0 24px}
+nav.tabs button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 16px;border-radius:999px;font-weight:600;cursor:pointer;font-size:.95rem}
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+main{max-width:1300px;margin:0 auto;padding:16px 24px 60px}
+.view{display:none}.view.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px}
+.hint{color:var(--muted);font-size:.92rem;margin:0 0 10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin-bottom:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:16px;height:12px;border-radius:3px;display:inline-block}
+/* Tree */
+.treewrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:8px}
+svg#tree{display:block;width:100%;min-width:900px;height:auto}
+.edge{fill:none;stroke:#8a94a6;stroke-width:2}
+.edge.on{stroke:var(--accent);stroke-width:4}
+.node{cursor:pointer;outline:none}
+.node .shape{transition:filter .15s, stroke-width .15s}
+.node:hover .shape,.node:focus .shape{filter:brightness(1.08) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.node.hex .shape{fill:var(--red)} .node.hex text{fill:#fff;font-size:15px;font-weight:600}
+.node.proc .shape{fill:var(--slate)} .node.proc text{fill:#fff;font-size:14px}
+.node.test .shape{fill:var(--amber);stroke:#8a6a10;stroke-width:1.2} .node.test text{fill:#111;font-size:14.5px;font-weight:700}
+.node.label .shape{fill:#fff;stroke:#e2b4b7;stroke-width:1.2} .node.label text{fill:var(--red);font-size:12.5px;font-weight:700}
+.node.on .shape{stroke:var(--accent);stroke-width:4}
+.node.sel .shape{stroke:#0b3d91;stroke-width:5}
+/* Drawer */
+#scrim{position:fixed;inset:0;background:rgba(15,20,30,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#scrim.open{opacity:1;pointer-events:auto}
+aside#drawer{position:fixed;top:0;right:0;height:100%;width:min(640px,100%);background:#fff;box-shadow:var(--shadow);transform:translateX(105%);transition:transform .25s;z-index:30;display:flex;flex-direction:column}
+aside#drawer.open{transform:none}
+.dhead{padding:16px 20px 10px;border-bottom:1px solid var(--line)}
+.dhead .kind{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.dhead h2{margin:2px 0 4px;font-size:1.35rem}
+.dhead .tag{color:var(--muted);margin:0}
+.dhead .crumbs{font-size:.8rem;color:var(--muted);margin-top:8px}
+.dhead .crumbs a{color:var(--accent);cursor:pointer;text-decoration:none}
+.dclose{position:absolute;top:12px;right:14px;border:0;background:#eef0f4;border-radius:50%;width:34px;height:34px;font-size:20px;cursor:pointer}
+.dtabs{display:flex;gap:4px;padding:8px 14px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.dtabs button{border:0;background:none;padding:8px 12px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;font-size:.92rem}
+.dtabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.dbody{padding:16px 20px 40px;overflow-y:auto;flex:1}
+.dbody h3{font-size:1.05rem;margin:18px 0 6px}
+.dbody h3:first-child{margin-top:0}
+.dbody ul{padding-left:20px;margin:6px 0}
+.dbody li{margin:3px 0}
+.box{border-radius:10px;padding:10px 14px;margin:10px 0}
+.box.h{background:#eef4ff;border-left:4px solid var(--accent)}
+.box.ok{background:var(--good-soft);border-left:4px solid var(--good)}
+.box.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.box.red{background:var(--red-soft);border-left:4px solid var(--red)}
+table.data{border-collapse:collapse;margin:8px 0;font-size:.9rem;width:auto}
+table.data th,table.data td{border:1px solid var(--line);padding:4px 9px;text-align:center}
+table.data th{background:#f0f2f6}
+.math{overflow-x:auto;padding:4px 0}
+code{background:#f0f2f6;padding:1px 5px;border-radius:4px;font-size:.88em}
+.term{border-bottom:2px dotted var(--accent);cursor:help;font-weight:600}
+#tip{position:fixed;max-width:320px;background:#1d2433;color:#fff;padding:9px 12px;border-radius:8px;font-size:.85rem;z-index:50;pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.show{opacity:1}
+.nextbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;font-size:.92rem;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:hover{filter:brightness(.97)}
+/* Wizard */
+.wiz{max-width:820px}
+.wiz .q{font-size:1.2rem;font-weight:700;margin:0 0 4px}
+.wiz .opts{display:grid;gap:10px;margin-top:12px}
+.wiz .opt{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px 14px;cursor:pointer}
+.wiz .opt:hover{border-color:var(--accent);background:#f5f8ff}
+.wiz .opt b{display:block;font-size:1rem}
+.wiz .opt span{color:var(--muted);font-size:.9rem}
+.wiz .trail{font-size:.85rem;color:var(--muted);margin-bottom:10px}
+.result{border:2px solid var(--amber-deep);background:#fffaf0;border-radius:12px;padding:14px 16px}
+/* Glossary */
+#gsearch{width:100%;max-width:420px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:1rem;margin-bottom:12px}
+dl.gloss{display:grid;grid-template-columns:1fr;gap:10px;margin:0}
+dl.gloss div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+dl.gloss div.flash{outline:3px solid var(--accent)}
+dl.gloss dt{font-weight:700}
+dl.gloss dd{margin:2px 0 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:8px 0 8px 44px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700}
+@media print{nav.tabs,#drawer,#scrim{display:none}.view{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Choosing a Statistical Test: Interactive Decision Tree</h1>
+  <p>For IB DP Environmental Systems and Societies. Click any box in the tree, use the guided chooser, or look up terms in the glossary.</p>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-view="v-tree">Explore the tree</button>
+  <button role="tab" aria-selected="false" data-view="v-wiz">Help me choose</button>
+  <button role="tab" aria-selected="false" data-view="v-basics">Before any test</button>
+  <button role="tab" aria-selected="false" data-view="v-gloss">Glossary</button>
+</nav>
+<main>
+  <!-- TREE -->
+  <section id="v-tree" class="view active">
+    <p class="hint">Click (or tab to and press Enter on) any shape to open an explanation. The route from the start to the box you choose is highlighted in blue.</p>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--red)"></i>Decision</span>
+      <span><i class="sw" style="background:#fff;border:1px solid #e2b4b7"></i>Branch (your answer)</span>
+      <span><i class="sw" style="background:var(--slate)"></i>Do this step</span>
+      <span><i class="sw" style="background:var(--amber)"></i>Statistical test</span>
+    </div>
+    <div class="treewrap"><svg id="tree" viewBox="0 0 1200 1100" role="img" aria-label="Decision tree for choosing a statistical test"></svg></div>
+  </section>
+
+  <!-- WIZARD -->
+  <section id="v-wiz" class="view">
+    <div class="card wiz" id="wizard"></div>
+  </section>
+
+  <!-- BASICS -->
+  <section id="v-basics" class="view">
+    <div class="card">
+      <h2 style="margin-top:0">The six steps of every statistical test</h2>
+      <ol class="steps">
+        <li><b>Write your hypotheses.</b> The <span class="term" data-term="h0">null hypothesis (H₀)</span> says there is <i>no</i> difference / <i>no</i> relationship. The <span class="term" data-term="h1">alternative hypothesis (H₁)</span> says there is one.</li>
+        <li><b>Choose a significance level.</b> In ESS (and most science) we use <span class="term" data-term="alpha">α = 0.05</span>: we accept a 5% risk of wrongly rejecting H₀.</li>
+        <li><b>Check the assumptions.</b> Is the data normal (<span class="term" data-term="shapiro">Shapiro-Wilk</span>)? Paired or independent? Enough data? This decides which test you use.</li>
+        <li><b>Calculate the test statistic</b> (t, F, χ², r, U, W, H…) using software or by hand.</li>
+        <li><b>Compare.</b> Either compare the statistic to a <span class="term" data-term="crit">critical value</span> (using <span class="term" data-term="df">degrees of freedom</span>), or compare the <span class="term" data-term="p">p-value</span> to 0.05.</li>
+        <li><b>Conclude in context.</b> Reject or fail to reject H₀, then say what that means for your environmental system, and note limitations.</li>
+      </ol>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">Reading a p-value</h3>
+        <p>The p-value is the probability of getting results <i>at least this extreme</i> if H₀ were true.</p>
+        <div class="box ok"><b>p &lt; 0.05</b> → significant. Reject H₀. The pattern is unlikely to be due to chance alone.</div>
+        <div class="box warn"><b>p ≥ 0.05</b> → not significant. Fail to reject H₀. You have not shown a difference/relationship (this is <i>not</i> proof there is none).</div>
+        <p class="hint">Using critical values instead: if your calculated statistic ≥ critical value → significant. (For Mann-Whitney U and Wilcoxon W it is the other way round: a <i>smaller</i> value than the critical value is significant.)</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Parametric vs non-parametric</h3>
+        <p><b>Parametric</b> tests (t-tests, ANOVA, Pearson) use means and standard deviations, so they assume the data is roughly <span class="term" data-term="normal">normally distributed</span> and measured on a continuous scale. They are more powerful when assumptions are met.</p>
+        <p><b>Non-parametric</b> tests (Wilcoxon, Mann-Whitney, Kruskal-Wallis, Spearman) work on <span class="term" data-term="rank">ranks</span>, so they suit skewed data, outliers, small samples and <span class="term" data-term="ordinal">ordinal</span> data such as Likert scores.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Common traps in ESS IAs</h3>
+        <ul>
+          <li><b>Correlation ≠ causation.</b> Lichen diversity may rise with distance from a road, but distance itself is not the cause; air quality is.</li>
+          <li><b>Running many t-tests</b> instead of one ANOVA inflates the chance of a false positive.</li>
+          <li><b>Significant ≠ important.</b> A tiny difference can be significant with a big sample. Always discuss the size of the effect.</li>
+          <li><b>Chi-square on percentages or means.</b> Chi-square needs raw <i>counts</i> (frequencies).</li>
+          <li><b>Too few data points.</b> Aim for at least 5 to 10 per group, ideally more. Correlation needs at least about 8 to 10 pairs.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">A sentence for your IA</h3>
+        <div class="box h">“A [test name] showed a [significant / non-significant] [difference / relationship] between [variable A] and [variable B] ([statistic] = [value], df = [value], p = [value]). Therefore H₀ is [rejected / not rejected]. This suggests that …”</div>
+        <p class="hint">Always report the statistic, degrees of freedom (or n) and p-value, then explain the ecological or societal meaning.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- GLOSSARY -->
+  <section id="v-gloss" class="view">
+    <input id="gsearch" type="search" placeholder="Search terms…" aria-label="Search glossary">
+    <dl class="gloss" id="glosslist"></dl>
+  </section>
+</main>
+
+<div id="scrim"></div>
+<aside id="drawer" aria-hidden="true">
+  <button class="dclose" aria-label="Close">×</button>
+  <div class="dhead"><div class="kind" id="dkind"></div><h2 id="dtitle"></h2><p class="tag" id="dtag"></p><div class="crumbs" id="dcrumbs"></div></div>
+  <div class="dtabs" id="dtabs" role="tablist"></div>
+  <div class="dbody" id="dbody"></div>
+</aside>
+<div id="tip" role="tooltip"></div>
+
+<!-- =====================================================================
+     CONTENT TEMPLATES. Each <template> = one panel. Each <section data-tab>
+     becomes a tab. Maths uses \( inline \) and \[ display \].
+     ===================================================================== -->
+
+<!-- ===== DECISION / BRANCH NODES ===== -->
+<template id="c-aim" data-kind="Decision" data-title="What is the aim of your test?" data-tag="The first and most important question.">
+<section data-tab="Explanation">
+<p>Every statistical test answers one of two kinds of question. Look at your research question:</p>
+<div class="box h"><b>Relationship:</b> “Does Y change as X changes?” Both variables are measured on the <i>same</i> samples, giving pairs of values (x, y).<br><i>e.g.</i> Does lichen diversity increase with distance from a road?</div>
+<div class="box h"><b>Difference:</b> “Is group A different from group B (or C…)?” You have one measured variable compared across groups, sites or treatments.<br><i>e.g.</i> Is soil infiltration faster in woodland than in grassland?</div>
+<p><b>Quick check:</b> if your independent variable is a number on a scale (distance, time, temperature) you are usually looking for a <b>relationship</b>. If it is a category (site A/B, before/after, zone 1/2/3) you are usually looking for a <b>difference</b>.</p>
+<div class="nextbtns"><button class="btn" data-go="L_rel">Looking for a relationship →</button><button class="btn" data-go="L_diff">Looking for a difference →</button></div>
+</section>
+</template>
+
+<template id="c-L_rel" data-kind="Branch" data-title="Looking for a relationship" data-tag="Two variables measured together on each sample.">
+<section data-tab="Explanation">
+<p>You choose this branch when you want to know whether two variables <b>vary together</b>. Each sample gives you a pair of numbers.</p>
+<ul><li>Distance from a road (m) and number of lichen species on a tree</li><li>Altitude (m) and air temperature (°C)</li><li>Distance from a footpath (m) and plant species richness</li><li>Household income and waste produced per week (survey)</li></ul>
+<div class="box warn">A relationship does not prove one variable <i>causes</i> the other. There may be a third, hidden factor (a <span class="term" data-term="confound">confounding variable</span>).</div>
+<p>First step: draw a graph.</p>
+<div class="nextbtns"><button class="btn primary" data-go="scatter">Next: plot an x-y scatter graph →</button></div>
+</section>
+</template>
+
+<template id="c-scatter" data-kind="Do this step" data-title="Plot an x-y scatter graph" data-tag="Always look at your data before you test it.">
+<section data-tab="Explanation">
+<p>Put the <span class="term" data-term="iv">independent variable</span> on the x-axis and the <span class="term" data-term="dv">dependent variable</span> on the y-axis. Plot one point per sample. Do <b>not</b> join the dots.</p>
+<h3>What to look for</h3>
+<svg viewBox="0 0 560 150" style="width:100%;max-width:560px" aria-label="Three scatter patterns: linear, curved monotonic, no pattern">
+ <g font-size="12" fill="#1d2433">
+  <rect x="5" y="5" width="170" height="115" fill="none" stroke="#8a94a6"/>
+  <g fill="#1f6feb"><circle cx="25" cy="105" r="4"/><circle cx="45" cy="95" r="4"/><circle cx="65" cy="88" r="4"/><circle cx="85" cy="72" r="4"/><circle cx="105" cy="66" r="4"/><circle cx="125" cy="50" r="4"/><circle cx="145" cy="40" r="4"/><circle cx="160" cy="25" r="4"/></g>
+  <line x1="20" y1="108" x2="165" y2="22" stroke="#b3121b" stroke-width="2"/>
+  <text x="90" y="140" text-anchor="middle">Straight line → Pearson</text>
+  <rect x="195" y="5" width="170" height="115" fill="none" stroke="#8a94a6"/>
+  <g fill="#1f6feb"><circle cx="210" cy="108" r="4"/><circle cx="222" cy="80" r="4"/><circle cx="236" cy="58" r="4"/><circle cx="252" cy="45" r="4"/><circle cx="272" cy="37" r="4"/><circle cx="300" cy="30" r="4"/><circle cx="330" cy="27" r="4"/><circle cx="355" cy="24" r="4"/></g>
+  <path d="M208,112 Q235,40 358,22" fill="none" stroke="#b3121b" stroke-width="2"/>
+  <text x="280" y="140" text-anchor="middle">Curved, one direction → Spearman</text>
+  <rect x="385" y="5" width="170" height="115" fill="none" stroke="#8a94a6"/>
+  <g fill="#1f6feb"><circle cx="400" cy="60" r="4"/><circle cx="420" cy="100" r="4"/><circle cx="440" cy="30" r="4"/><circle cx="460" cy="80" r="4"/><circle cx="480" cy="45" r="4"/><circle cx="500" cy="95" r="4"/><circle cx="520" cy="35" r="4"/><circle cx="540" cy="70" r="4"/></g>
+  <text x="470" y="140" text-anchor="middle">No pattern → likely no correlation</text>
+ </g>
+</svg>
+<ul><li><b>Direction:</b> positive (both rise) or negative (one rises, the other falls).</li><li><b>Shape:</b> straight line, or a curve that keeps going one way (<span class="term" data-term="monotonic">monotonic</span>), or a curve that goes up then down (not monotonic: neither test suits it).</li><li><b>Outliers:</b> single points far from the rest can distort Pearson’s r.</li></ul>
+<h3>How to make it</h3>
+<p><b>Excel / Google Sheets:</b> select both columns → Insert → Chart → Scatter. Label axes with units.</p>
+<div class="nextbtns"><button class="btn primary" data-go="regression">Next: add a trendline (regression) →</button></div>
+</section>
+</template>
+
+<template id="c-regression" data-kind="Do this step" data-title="Regression: add a trendline" data-tag="A line of best fit, and R² to show how well it fits.">
+<section data-tab="Overview">
+<p><span class="term" data-term="regression">Regression</span> finds the line (or curve) that best fits your scatter graph. It lets you <b>describe</b> the relationship and <b>predict</b> y from x.</p>
+<p><span class="term" data-term="r2">R²</span> (the coefficient of determination) tells you how well the line fits, from 0 to 1:</p>
+<ul><li><b>R² = 1</b>: every point sits exactly on the line.</li><li><b>R² = 0.75</b>: 75% of the variation in y is explained by x.</li><li><b>R² close to 0</b>: the line explains almost nothing.</li></ul>
+<div class="box warn">R² describes fit but is <b>not</b> a significance test. To say whether the relationship is significant, go on to a correlation test (Pearson or Spearman).</div>
+<p>If a straight line fits well, use Pearson. If a curve fits better than a straight line but the trend always goes in one direction, use Spearman.</p>
+<div class="nextbtns"><button class="btn" data-go="L_lin">Straight line fits →</button><button class="btn" data-go="L_mono">Curve, one direction →</button></div>
+</section>
+<section data-tab="Maths">
+<p>The straight line is \( y = mx + c \), chosen to make the sum of squared vertical distances from the points to the line as small as possible (the “least squares” line).</p>
+<div class="math">\[ m = \frac{\sum (x-\bar{x})(y-\bar{y})}{\sum (x-\bar{x})^2} \qquad c = \bar{y} - m\bar{x} \]</div>
+<div class="math">\[ R^2 = 1 - \frac{SS_{res}}{SS_{tot}} = 1 - \frac{\sum (y - \hat{y})^2}{\sum (y-\bar{y})^2} \]</div>
+<p>\( \hat{y} \) is the value predicted by the line. For a straight line, \( R^2 = r^2 \), where r is Pearson’s correlation coefficient.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Lichens and road distance.</b> Lichen species were counted on one tree at each of 8 distances from a busy road.</p>
+<table class="data"><tr><th>Distance (m)</th><td>5</td><td>10</td><td>20</td><td>40</td><td>60</td><td>80</td><td>100</td><td>120</td></tr><tr><th>Lichen species</th><td>2</td><td>3</td><td>3</td><td>5</td><td>6</td><td>8</td><td>8</td><td>10</td></tr></table>
+<p>Linear trendline: <b>y = 0.066x + 2.02</b>, <b>R² = 0.977</b>.</p>
+<p>Meaning: about 1 extra lichen species for every 15 m further from the road, and 97.7% of the variation in lichen species is explained by distance. The line fits very well, so the next step is a Pearson test.</p>
+</section>
+<section data-tab="How to run">
+<p><b>Excel:</b> click the chart → Chart Elements (+) → Trendline → More options → tick “Display equation” and “Display R-squared value”. Try “Exponential”, “Logarithmic” or “Polynomial” too and compare R².</p>
+<p><b>Google Sheets:</b> Chart editor → Customise → Series → tick “Trendline” → Label: “Use equation” and tick “Show R²”. Change “Type” to compare fits.</p>
+<p><b>Functions:</b> <code>=SLOPE(y_range, x_range)</code>, <code>=INTERCEPT(y_range, x_range)</code>, <code>=RSQ(y_range, x_range)</code>.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Students often confuse r and R²: r has a sign (direction); R² does not.</li><li>Comparing R² across non-linear trendline types in Excel is a reasonable way to justify Spearman, but note that a polynomial of high order can over-fit.</li><li>Extrapolating beyond the data range is a common error to discuss in evaluation.</li></ul>
+</section>
+</template>
+
+<template id="c-L_corr" data-kind="Branch" data-title="Looking for a correlation" data-tag="Is the relationship strong enough to be significant?">
+<section data-tab="Explanation">
+<p>A <span class="term" data-term="corr">correlation coefficient</span> gives one number from −1 to +1:</p>
+<svg viewBox="0 0 520 70" style="width:100%;max-width:520px" aria-label="Correlation scale from -1 to +1">
+ <defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#b3121b"/><stop offset=".5" stop-color="#e5e7eb"/><stop offset="1" stop-color="#1f6feb"/></linearGradient></defs>
+ <rect x="10" y="10" width="500" height="18" rx="9" fill="url(#cg)"/>
+ <g font-size="12" text-anchor="middle" fill="#1d2433"><text x="12" y="46">−1</text><text x="260" y="46">0</text><text x="508" y="46">+1</text><text x="60" y="64">perfect negative</text><text x="260" y="64">no correlation</text><text x="455" y="64">perfect positive</text></g>
+</svg>
+<p>Then a significance test checks whether the coefficient is larger than you would expect by chance for your sample size. Which coefficient depends on the shape of the trend.</p>
+<div class="nextbtns"><button class="btn" data-go="L_lin">Linear trendline fits →</button><button class="btn" data-go="L_mono">Non-linear monotonic trend →</button></div>
+</section>
+</template>
+
+<template id="c-L_lin" data-kind="Branch" data-title="A linear trendline fits the data" data-tag="Points cluster around a straight line.">
+<section data-tab="Explanation">
+<p>The points follow a <b>straight line</b> (high R² for a linear trendline), both variables are continuous measurements, and each is roughly normally distributed with no big outliers.</p>
+<div class="nextbtns"><button class="btn primary" data-go="pearson">Use Pearson correlation →</button></div>
+</section>
+</template>
+
+<template id="c-L_mono" data-kind="Branch" data-title="A non-linear monotonic trend fits the data" data-tag="Curved, but always rising (or always falling).">
+<section data-tab="Explanation">
+<p><span class="term" data-term="monotonic">Monotonic</span> means the trend keeps going in one direction even if it curves or levels off, such as species richness rising quickly then flattening with distance from a path.</p>
+<p>Also use this branch if the data is <b>ordinal</b> (ranks, Likert scores, ACFOR abundance), not normal, or has outliers.</p>
+<div class="nextbtns"><button class="btn primary" data-go="spearman">Use Spearman rank →</button></div>
+</section>
+</template>
+
+<template id="c-L_diff" data-kind="Branch" data-title="Looking for a difference" data-tag="Comparing groups, sites, times or treatments.">
+<section data-tab="Explanation">
+<p>You choose this branch when you compare a measured variable between two or more groups.</p>
+<ul><li>Dissolved oxygen upstream vs downstream of a sewage outfall</li><li>Species richness in embryo, yellow and grey dunes</li><li>Attitudes to a wind farm in different age groups (survey)</li></ul>
+<p>The next question is what <b>type of data</b> you have, because this decides whether you can use means (parametric tests) or must use counts or ranks.</p>
+<div class="nextbtns"><button class="btn primary" data-go="type">Next: what type of data? →</button></div>
+</section>
+</template>
+
+<template id="c-type" data-kind="Decision" data-title="What type of data do you have?" data-tag="This decides the whole family of tests.">
+<section data-tab="Explanation">
+<div class="box h"><b>Categorical (nominal):</b> each observation is put into a category and you <b>count</b> how many fall in each. <i>e.g.</i> number of people who “support / oppose / are neutral” about a wind farm; number of quadrats with or without a species.</div>
+<div class="box h"><b>Continuous, normal:</b> measurements on a scale (mass, length, temperature, pH, dissolved O₂) where the values in each group form a roughly bell-shaped (<span class="term" data-term="normal">normal</span>) distribution. Confirm with <span class="term" data-term="shapiro">Shapiro-Wilk</span>.</div>
+<div class="box h"><b>Other data:</b> anything that is not normal: skewed counts (e.g. invertebrates per kick sample), data with outliers, very small samples, or <span class="term" data-term="ordinal">ordinal</span> scores (Likert 1–5, ACFOR scale). These are tested using ranks.</div>
+<div class="box warn">If your continuous data <b>fails</b> Shapiro-Wilk (p &lt; 0.05), move it to the “Other data” branch.</div>
+<div class="nextbtns"><button class="btn" data-go="L_cat">Categorical →</button><button class="btn" data-go="L_cont">Continuous normal →</button><button class="btn" data-go="L_other">Other →</button></div>
+</section>
+</template>
+
+<template id="c-L_cat" data-kind="Branch" data-title="Categorical (nominal) data" data-tag="Counts of things in categories.">
+<section data-tab="Explanation">
+<p>Your data is a <b>frequency table</b>: how many observations fell into each category. Categories have no order or numerical value (nominal).</p>
+<p>Two different questions can be asked of counts:</p>
+<ul><li><b>Are two categorical variables linked?</b> e.g. Is opinion on a wind farm linked to age group? → Chi-square test for independence (a table with rows and columns).</li><li><b>Do the counts match what a theory predicts?</b> e.g. Are snails spread evenly across four zones? → Chi-square goodness of fit (one row of counts).</li></ul>
+<div class="box warn">Use raw counts only, never percentages, means or rates.</div>
+<div class="nextbtns"><button class="btn" data-go="L_cnt">Difference between counts →</button><button class="btn" data-go="L_theory">Compare to a theory →</button></div>
+</section>
+</template>
+
+<template id="c-L_cnt" data-kind="Branch" data-title="Testing for a difference between counts" data-tag="Two categorical variables in a table.">
+<section data-tab="Explanation">
+<p>You have a <span class="term" data-term="contingency">contingency table</span>: one categorical variable in the rows, another in the columns, and counts in each cell. You want to know if the pattern of counts differs between groups, which is the same as asking whether the two variables are associated.</p>
+<div class="nextbtns"><button class="btn primary" data-go="chiInd">Use chi-square test for independence →</button></div>
+</section>
+</template>
+
+<template id="c-L_theory" data-kind="Branch" data-title="Comparing observations to a theory" data-tag="Observed counts vs expected counts.">
+<section data-tab="Explanation">
+<p>You have one set of counts across categories and a prediction of what they <i>should</i> be: an even spread, a known ratio (e.g. 3:1 genetics), or the proportions of habitat available.</p>
+<div class="nextbtns"><button class="btn primary" data-go="chiGOF">Use chi-square goodness of fit →</button></div>
+</section>
+</template>
+
+<template id="c-L_cont" data-kind="Branch" data-title="Continuous normal data" data-tag="Measurements on a scale that form a bell curve.">
+<section data-tab="Explanation">
+<p>Continuous data can take any value on a scale (e.g. 7.82 mg/L). Tests on this branch compare <b>means</b>, so they assume that each group is approximately <span class="term" data-term="normal">normally distributed</span>.</p>
+<p>Before you choose a t-test or ANOVA you must check this assumption.</p>
+<div class="nextbtns"><button class="btn primary" data-go="shapiro">Next: confirm with Shapiro-Wilk →</button></div>
+</section>
+</template>
+
+<template id="c-shapiro" data-kind="Do this step" data-title="Confirm normality with the Shapiro-Wilk test" data-tag="A gatekeeper test: are my data normal enough for a parametric test?">
+<section data-tab="Overview">
+<p>The <span class="term" data-term="shapiro">Shapiro-Wilk test</span> checks whether a sample could have come from a <span class="term" data-term="normal">normal distribution</span>. Run it on <b>each group separately</b> (for paired data, run it on the <b>differences</b>).</p>
+<div class="box h"><b>H₀:</b> the data are normally distributed.<br><b>H₁:</b> the data are not normally distributed.</div>
+<div class="box ok"><b>p ≥ 0.05</b> → no evidence against normality → use the parametric test (t-test / ANOVA).</div>
+<div class="box red"><b>p &lt; 0.05</b> → data are not normal → use the non-parametric test on the “Other data” branch.</div>
+<p>Notice this is the reverse of most tests: here you <i>hope</i> for a non-significant result.</p>
+<div class="nextbtns"><button class="btn" data-go="L_paired">Normal, paired groups →</button><button class="btn" data-go="L_unp">Normal, independent groups →</button><button class="btn" data-go="L_other">Not normal → other data</button></div>
+</section>
+<section data-tab="Maths">
+<p>The data are put in order, \( x_{(1)} \le x_{(2)} \le \dots \le x_{(n)} \), and compared with what ordered values from a perfect normal distribution would look like:</p>
+<div class="math">\[ W = \frac{\left(\sum_{i=1}^{n} a_i\, x_{(i)}\right)^2}{\sum_{i=1}^{n} (x_i - \bar{x})^2} \]</div>
+<p>The weights \( a_i \) come from tables (they depend only on n). W runs from 0 to 1; <b>W close to 1</b> means the data look normal. Software converts W to a p-value. You are not expected to calculate W by hand.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Leaf lengths (mm)</b> of 12 bramble leaves in a woodland edge:</p>
+<table class="data"><tr><td>52</td><td>48</td><td>55</td><td>61</td><td>50</td><td>47</td><td>58</td><td>53</td><td>49</td><td>56</td><td>51</td><td>54</td></tr></table>
+<p>Result: <b>W = 0.974, p = 0.947</b>. As p ≥ 0.05 there is no evidence these data are not normal, so a t-test or ANOVA may be used.</p>
+<p>Contrast: in the <i>Kruskal-Wallis</i> example, litter counts in the middle park area (8, 12, 6, 15, 9, 7, 30) give <b>p = 0.021</b> because of the outlier 30, so they are not normal.</p>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> there is no built-in Shapiro-Wilk function. Use an online calculator and paste a column of numbers:</p>
+<ul><li>Statistics Kingdom Shapiro-Wilk calculator (also shows a Q-Q plot and histogram)</li><li>Statistics Kingdom’s ANOVA calculator runs Shapiro-Wilk automatically as part of the test.</li></ul>
+<p><b>Visual check (any software):</b> draw a histogram of each group. A rough, single-peaked, symmetrical shape supports normality.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>With very small samples (n &lt; 6) Shapiro-Wilk has little power: it rarely rejects normality even when data are skewed. Encourage students to also look at a histogram.</li><li>With large samples (n &gt; ~50) it can flag trivial departures; t-tests and ANOVA are fairly robust there.</li><li>For two independent groups also consider equal variances (Levene’s test). If variances differ, use Welch’s t-test (<code>T.TEST</code> type 3).</li></ul>
+</section>
+</template>
+
+<template id="c-L_paired" data-kind="Branch" data-title="Paired (repeated) groups" data-tag="The same samples measured more than once.">
+<section data-tab="Explanation">
+<p>Data are <span class="term" data-term="paired">paired</span> when each value in one group is linked to a specific value in the other group because they come from the <b>same</b> sampling unit.</p>
+<ul><li>The same 8 days: dissolved O₂ upstream <i>and</i> downstream</li><li>The same 6 sites: air quality in the morning, midday and evening</li><li>The same 10 students: survey score before <i>and</i> after an awareness campaign</li></ul>
+<p>Pairing removes the natural variation between units (some days are just warmer), which makes the test more sensitive.</p>
+<div class="nextbtns"><button class="btn" data-go="L_p2">2 groups →</button><button class="btn" data-go="L_p3">3 or more groups →</button></div>
+</section>
+</template>
+
+<template id="c-L_unp" data-kind="Branch" data-title="Unpaired (independent) groups" data-tag="Different samples in each group.">
+<section data-tab="Explanation">
+<p>Groups are <span class="term" data-term="indep">independent</span> when the samples in one group have no link to the samples in another. Group sizes can differ.</p>
+<ul><li>10 infiltration tests in woodland vs 10 different spots in grassland</li><li>8 quadrats in each of three dune zones</li></ul>
+<div class="nextbtns"><button class="btn" data-go="L_u2">2 groups →</button><button class="btn" data-go="L_u3">3 or more groups →</button></div>
+</section>
+</template>
+
+<template id="c-two" data-kind="Branch" data-title="For 2 groups" data-tag="Exactly two groups to compare.">
+<section data-tab="Explanation">
+<p>You are comparing exactly two groups, e.g. upstream vs downstream, before vs after, site A vs site B.</p>
+<div class="nextbtns" id="twoNext"></div>
+</section>
+</template>
+
+<template id="c-three" data-kind="Branch" data-title="For 3 or more groups" data-tag="The chart says “2+”, meaning more than two.">
+<section data-tab="Explanation">
+<p>You are comparing three or more groups, e.g. three dune zones, four distances, morning/midday/evening.</p>
+<div class="box warn">Do <b>not</b> run lots of separate two-group tests. Each test has a 5% chance of a false positive, so with 3 groups (3 comparisons) the overall risk rises to about 14%. Use one test that looks at all groups at once.</div>
+<div class="nextbtns" id="threeNext"></div>
+</section>
+</template>
+
+<template id="c-L_other" data-kind="Branch" data-title="Other data (non-parametric)" data-tag="Not normal, ordinal, or small and skewed.">
+<section data-tab="Explanation">
+<p>Use this branch when the conditions for a t-test or ANOVA are not met:</p>
+<ul><li>Shapiro-Wilk p &lt; 0.05 (not normal)</li><li>Ordinal data: Likert scale (1–5), ACFOR abundance, rankings</li><li>Counts per sample that are skewed with many low values and a few high ones (e.g. invertebrates per kick sample)</li><li>Clear outliers you cannot justify removing</li></ul>
+<p>These tests convert values into <span class="term" data-term="rank">ranks</span> and compare the ranks, so they compare <span class="term" data-term="median">medians</span> (roughly) rather than means.</p>
+<div class="nextbtns"><button class="btn" data-go="L_op">2 paired groups →</button><button class="btn" data-go="L_ou">Unpaired groups →</button></div>
+</section>
+</template>
+
+<template id="c-L_op" data-kind="Branch" data-title="For 2 paired (repeated) groups" data-tag="Same units measured twice, data not normal.">
+<section data-tab="Explanation">
+<p>The same units measured twice (before/after, two sites on the same days) where the differences are not normal or the data are ordinal.</p>
+<div class="box warn">The chart has no box for <b>3 or more paired</b> groups of non-normal data. The test for that is the <b>Friedman test</b> (the non-parametric version of repeated-measures ANOVA).</div>
+<div class="nextbtns"><button class="btn primary" data-go="wilcoxon">Use Wilcoxon signed-rank →</button></div>
+</section>
+</template>
+
+<template id="c-L_ou" data-kind="Branch" data-title="Unpaired (independent) groups, non-normal" data-tag="Different samples in each group.">
+<section data-tab="Explanation">
+<p>Different samples in each group, data not normal or ordinal.</p>
+<div class="nextbtns"><button class="btn" data-go="mann">2 groups → Mann-Whitney U</button><button class="btn" data-go="kruskal">3+ groups → Kruskal-Wallis</button></div>
+</section>
+</template>
+
+<!-- ===== TESTS ===== -->
+<template id="c-pearson" data-kind="Statistical test" data-title="Pearson correlation coefficient (r)" data-tag="Strength and direction of a straight-line relationship.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Measures how closely two continuous variables follow a <b>straight line</b>. r ranges from −1 (perfect negative) through 0 (none) to +1 (perfect positive).</p>
+<h3>When to use it</h3>
+<ul><li>Two continuous variables measured on the same samples (paired x, y values)</li><li>The scatter graph shows a linear pattern</li><li>Both variables roughly normal, no strong outliers</li><li>At least ~8 to 10 pairs of data</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: there is no correlation between x and y (ρ = 0).<br>H₁: there is a significant correlation between x and y (ρ ≠ 0).</div>
+<h3>Rough guide to strength</h3>
+<table class="data"><tr><th>|r|</th><td>0–0.3</td><td>0.3–0.7</td><td>0.7–1.0</td></tr><tr><th>Strength</th><td>weak</td><td>moderate</td><td>strong</td></tr></table>
+</section>
+<section data-tab="Maths">
+<div class="math">\[ r = \frac{\sum (x-\bar{x})(y-\bar{y})}{\sqrt{\sum (x-\bar{x})^2 \; \sum (y-\bar{y})^2}} \]</div>
+<p>The top measures how x and y vary <i>together</i> (covariance); the bottom scales it so r always lies between −1 and +1.</p>
+<p><b>Significance:</b> compare |r| with the critical value for <span class="term" data-term="df">df</span> = n − 2, or convert to t:</p>
+<div class="math">\[ t = \frac{r\sqrt{n-2}}{\sqrt{1-r^2}}, \qquad df = n-2 \]</div>
+<p>\( r^2 \) (= R²) is the proportion of variation in y explained by x.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Is there a correlation between distance from a busy road and lichen species richness (an air-quality bio-indicator)?</p>
+<table class="data"><tr><th>Distance (m)</th><td>5</td><td>10</td><td>20</td><td>40</td><td>60</td><td>80</td><td>100</td><td>120</td></tr><tr><th>Lichen species</th><td>2</td><td>3</td><td>3</td><td>5</td><td>6</td><td>8</td><td>8</td><td>10</td></tr></table>
+<ul><li>n = 8, df = 6</li><li><b>r = 0.988</b> (R² = 0.977)</li><li>Critical value (df = 6, p = 0.05, two-tailed) = 0.707</li><li>0.988 &gt; 0.707, and p &lt; 0.001</li></ul>
+<div class="box ok"><b>Conclusion:</b> There is a strong, significant positive correlation between distance from the road and lichen species richness (r = 0.99, n = 8, p &lt; 0.001). H₀ is rejected. This is consistent with lower NO₂/SO₂ pollution further from traffic, but distance itself is not the cause.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b></p>
+<ul><li>r: <code>=CORREL(x_range, y_range)</code> or <code>=PEARSON(x_range, y_range)</code></li><li>R²: <code>=RSQ(y_range, x_range)</code></li><li>t: <code>=r*SQRT(n-2)/SQRT(1-r^2)</code></li><li>p-value: <code>=T.DIST.2T(ABS(t), n-2)</code></li></ul>
+<p><b>Online:</b> any Pearson correlation calculator (e.g. Statistics Kingdom) gives r and p directly.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Pearson is sensitive to outliers; one extreme point can create or hide a correlation. Always check the scatter graph.</li><li>Strictly, the assumption is bivariate normality; in IA practice, checking each variable and the scatter shape is sufficient.</li><li>Two-tailed tests are standard unless a direction was predicted in advance with justification.</li><li>Small n gives wide uncertainty in r: with n = 5 the critical value is 0.878.</li></ul>
+</section>
+</template>
+
+<template id="c-spearman" data-kind="Statistical test" data-title="Spearman’s rank correlation coefficient (rₛ)" data-tag="Strength of a relationship that always goes one way, using ranks.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Measures how consistently y increases (or decreases) as x increases, even if the trend is curved. It works on <span class="term" data-term="rank">ranks</span>, not raw values.</p>
+<h3>When to use it</h3>
+<ul><li>The relationship is <span class="term" data-term="monotonic">monotonic</span> but not a straight line</li><li>Data are ordinal (e.g. ACFOR scale, Likert scores) or not normal</li><li>There are outliers</li><li>At least ~8 to 10 pairs</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: there is no correlation between the ranks of x and y.<br>H₁: there is a significant correlation between x and y.</div>
+</section>
+<section data-tab="Maths">
+<ol><li>Rank the x values from smallest (1) to largest (n). Do the same for y separately. Tied values share the average rank.</li><li>For each pair find d = rank x − rank y.</li><li>Square and add.</li></ol>
+<div class="math">\[ r_s = 1 - \frac{6\sum d^2}{n(n^2-1)} \]</div>
+<p>Compare rₛ with the critical value for your n. (When there are many ties, software uses Pearson’s formula on the ranks, which gives a slightly more accurate value.)</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Does plant species richness increase with distance from the centre of a trampled footpath?</p>
+<table class="data">
+<tr><th>Distance (m)</th><td>0</td><td>0.5</td><td>1</td><td>1.5</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>8</td></tr>
+<tr><th>Species</th><td>1</td><td>4</td><td>7</td><td>8</td><td>9</td><td>10</td><td>10</td><td>11</td><td>12</td><td>12</td></tr>
+<tr><th>Rank x</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td></tr>
+<tr><th>Rank y</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6.5</td><td>6.5</td><td>8</td><td>9.5</td><td>9.5</td></tr>
+<tr><th>d²</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.25</td><td>0.25</td><td>0</td><td>0.25</td><td>0.25</td></tr></table>
+<p>Σd² = 1.0, n = 10</p>
+<div class="math">\[ r_s = 1 - \frac{6 \times 1.0}{10(100-1)} = 1 - \frac{6}{990} = 0.994 \]</div>
+<p>Critical value (n = 10, p = 0.05, two-tailed) = 0.648. 0.994 &gt; 0.648 (p &lt; 0.001).</p>
+<p>The curve levels off, so a straight line fits less well: Pearson gives only r = 0.85 for the same data.</p>
+<div class="box ok"><b>Conclusion:</b> There is a strong, significant positive correlation between distance from the path and species richness (rₛ = 0.99, n = 10, p &lt; 0.001). Trampling pressure appears to reduce diversity close to the path.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets</b> (no single Spearman function):</p>
+<ol><li>Ranks: <code>=RANK.AVG(A2, $A$2:$A$11, 1)</code> for x and the same for y (the final 1 ranks smallest as 1).</li><li>rₛ: <code>=CORREL(rank_x_range, rank_y_range)</code></li><li>Or build columns for d and d² and use the formula.</li></ol>
+<p><b>Online:</b> a Spearman correlation calculator (e.g. Statistics Kingdom) handles ties and gives p.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Spearman is Pearson’s r applied to ranks; the 6Σd² shortcut is exact only without ties.</li><li>Spearman will not detect U-shaped (non-monotonic) relationships, e.g. intermediate disturbance hypothesis data.</li><li>Critical value tables differ slightly between sources at small n; be consistent and cite the table used.</li></ul>
+</section>
+</template>
+
+<template id="c-chiInd" data-kind="Statistical test" data-title="Chi-square (χ²) test for independence" data-tag="Are two categorical variables associated?">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Tests whether the counts in a <span class="term" data-term="contingency">contingency table</span> show an association between two categorical variables, or whether they are independent.</p>
+<h3>When to use it</h3>
+<ul><li>Both variables are categorical (nominal)</li><li>Data are raw counts (frequencies), each observation in only one cell</li><li><span class="term" data-term="expected">Expected</span> count in each cell is at least 5</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: the two variables are independent (no association).<br>H₁: there is an association between the two variables.</div>
+</section>
+<section data-tab="Maths">
+<p>1. Expected count for each cell, assuming no association:</p>
+<div class="math">\[ E = \frac{\text{row total} \times \text{column total}}{\text{grand total}} \]</div>
+<p>2. Compare observed (O) with expected (E):</p>
+<div class="math">\[ \chi^2 = \sum \frac{(O-E)^2}{E} \]</div>
+<p>3. Degrees of freedom:</p>
+<div class="math">\[ df = (\text{rows}-1)(\text{columns}-1) \]</div>
+<p>If χ² ≥ critical value, reject H₀.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Is opinion on a proposed local wind farm associated with age group? (Survey of 120 residents.)</p>
+<table class="data"><tr><th>Observed</th><th>Support</th><th>Neutral</th><th>Oppose</th><th>Total</th></tr>
+<tr><th>16–30</th><td>24</td><td>10</td><td>6</td><td>40</td></tr><tr><th>31–55</th><td>18</td><td>14</td><td>8</td><td>40</td></tr><tr><th>56+</th><td>9</td><td>15</td><td>16</td><td>40</td></tr><tr><th>Total</th><td>51</td><td>39</td><td>30</td><td>120</td></tr></table>
+<p>Expected for every row: Support = 40 × 51 / 120 = 17, Neutral = 13, Oppose = 10 (all ≥ 5 ✔).</p>
+<p>e.g. top-left cell: (24 − 17)² / 17 = 2.88. Adding all nine cells:</p>
+<ul><li><b>χ² = 13.38</b>, df = (3−1)(3−1) = 4</li><li>Critical value (df 4, p = 0.05) = 9.49</li><li>13.38 &gt; 9.49, <b>p = 0.010</b></li></ul>
+<div class="box ok"><b>Conclusion:</b> There is a significant association between age group and opinion on the wind farm (χ² = 13.38, df = 4, p = 0.010). Younger residents were more likely to support it than expected, older residents more likely to oppose it. This links to differing environmental value systems.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b></p>
+<ol><li>Build the observed table and a matching expected table using <code>=row_total*column_total/grand_total</code> (use $ signs).</li><li>p-value: <code>=CHISQ.TEST(observed_range, expected_range)</code></li><li>χ² itself: <code>=CHISQ.INV.RT(p, df)</code>, or sum (O−E)²/E in a helper table.</li><li>Critical value: <code>=CHISQ.INV.RT(0.05, df)</code></li></ol>
+<p><b>Online:</b> a chi-square calculator for contingency tables (e.g. Statistics Kingdom) calculates expected values for you.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>A significant result does not say which cells drive the association: compare O and E cell by cell (or look at standardised residuals).</li><li>If expected counts are below 5, merge categories, collect more data, or for a 2×2 table use Fisher’s exact test.</li><li>Yates’ continuity correction is sometimes applied to 2×2 tables; software may do this by default, which changes χ² slightly.</li></ul>
+</section>
+</template>
+
+<template id="c-chiGOF" data-kind="Statistical test" data-title="Chi-square (χ²) goodness of fit test" data-tag="Do observed counts match a predicted pattern?">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Compares one set of observed counts across categories with the counts a theory or model predicts.</p>
+<h3>When to use it</h3>
+<ul><li>One categorical variable with counts in each category</li><li>A clear expected distribution: equal spread, a known ratio, or proportions of area/habitat available</li><li>Expected count in each category ≥ 5</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: observed counts do not differ from the expected distribution.<br>H₁: observed counts differ significantly from the expected distribution.</div>
+</section>
+<section data-tab="Maths">
+<div class="math">\[ \chi^2 = \sum \frac{(O-E)^2}{E}, \qquad df = k - 1 \]</div>
+<p>k is the number of categories. E is worked out from your theory: for an even spread, E = total ÷ k.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Are invasive snails spread evenly across four equal-sized zones of a pond margin?</p>
+<table class="data"><tr><th></th><th>Zone A</th><th>Zone B</th><th>Zone C</th><th>Zone D</th><th>Total</th></tr>
+<tr><th>Observed (O)</th><td>32</td><td>18</td><td>26</td><td>44</td><td>120</td></tr>
+<tr><th>Expected (E)</th><td>30</td><td>30</td><td>30</td><td>30</td><td>120</td></tr>
+<tr><th>(O−E)²/E</th><td>0.13</td><td>4.80</td><td>0.53</td><td>6.53</td><td><b>12.0</b></td></tr></table>
+<ul><li><b>χ² = 12.0</b>, df = 4 − 1 = 3</li><li>Critical value (df 3, p = 0.05) = 7.81</li><li>12.0 &gt; 7.81, <b>p = 0.007</b></li></ul>
+<div class="box ok"><b>Conclusion:</b> The snails are not evenly distributed (χ² = 12.0, df = 3, p = 0.007). They are clustered in Zone D, which could reflect differences in vegetation cover, shade or food availability.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> put observed and expected counts in two rows, then <code>=CHISQ.TEST(observed_range, expected_range)</code> gives p. Note that this function assumes df = k − 1 for a single row, which is correct here.</p>
+<p><b>Online:</b> a chi-square goodness-of-fit calculator (e.g. Statistics Kingdom) where you type observed and expected values or proportions.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>If expected values are estimated from the data (e.g. a fitted Poisson mean), df is reduced by one more for each estimated parameter.</li><li>Expected proportions should be decided before collecting data, e.g. from habitat area proportions in a habitat-preference study.</li></ul>
+</section>
+</template>
+
+<template id="c-pairedT" data-kind="Statistical test" data-title="Paired t-test" data-tag="Compares the means of two linked measurements.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Tests whether the <b>mean difference</b> between paired measurements is significantly different from zero.</p>
+<h3>When to use it</h3>
+<ul><li>Two measurements on the same units (same days, sites, people)</li><li>Continuous data</li><li>The <b>differences</b> are approximately normal (Shapiro-Wilk on the differences, p ≥ 0.05)</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: the mean difference is zero.<br>H₁: the mean difference is not zero.</div>
+</section>
+<section data-tab="Maths">
+<p>For each pair, d = value 1 − value 2. Then:</p>
+<div class="math">\[ t = \frac{\bar{d}}{s_d / \sqrt{n}}, \qquad df = n - 1 \]</div>
+<p>\( \bar{d} \) = mean of the differences, \( s_d \) = standard deviation of the differences, n = number of pairs. \( s_d/\sqrt{n} \) is the <span class="term" data-term="se">standard error</span> of the mean difference.</p>
+<p>If |t| ≥ critical t, reject H₀.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Is dissolved oxygen (mg/L) lower downstream of a treated-sewage outfall than upstream? Both sites were sampled on the same 8 days.</p>
+<table class="data"><tr><th>Day</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr>
+<tr><th>Upstream</th><td>9.1</td><td>8.7</td><td>9.4</td><td>8.9</td><td>9.0</td><td>8.5</td><td>9.2</td><td>8.8</td></tr>
+<tr><th>Downstream</th><td>7.8</td><td>7.9</td><td>8.3</td><td>8.0</td><td>7.6</td><td>7.5</td><td>8.0</td><td>8.2</td></tr>
+<tr><th>d</th><td>1.3</td><td>0.8</td><td>1.1</td><td>0.9</td><td>1.4</td><td>1.0</td><td>1.2</td><td>0.6</td></tr></table>
+<p>Shapiro-Wilk on d: p = 0.98 ✔ normal.</p>
+<div class="math">\[ \bar{d} = 1.04,\; s_d = 0.267,\; SE = \frac{0.267}{\sqrt{8}} = 0.094,\; t = \frac{1.04}{0.094} = 10.99 \]</div>
+<p>df = 7, critical t (p = 0.05, two-tailed) = 2.36. 10.99 &gt; 2.36, <b>p &lt; 0.001</b>.</p>
+<div class="box ok"><b>Conclusion:</b> Dissolved oxygen was significantly lower downstream (mean 7.91 mg/L) than upstream (mean 8.95 mg/L) (paired t = 10.99, df = 7, p &lt; 0.001), consistent with increased biochemical oxygen demand from organic matter in the effluent.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> <code>=T.TEST(range1, range2, 2, 1)</code> returns the p-value. The 2 = two-tailed, the 1 = paired. Both ranges must be the same length and in matching order.</p>
+<p>t statistic: <code>=AVERAGE(d)/(STDEV.S(d)/SQRT(COUNT(d)))</code>. Critical t: <code>=T.INV.2T(0.05, n-1)</code>.</p>
+<p><b>Excel Analysis ToolPak:</b> Data → Data Analysis → “t-Test: Paired Two Sample for Means”.</p>
+<p><b>Online:</b> a paired t-test calculator (e.g. Statistics Kingdom), which also checks normality of differences.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>A frequent error is using the independent t-test on paired data, which throws away the pairing and lowers power.</li><li>If the differences fail Shapiro-Wilk, use the Wilcoxon signed-rank test.</li><li>The order of pairs must be preserved when entering data.</li></ul>
+</section>
+</template>
+
+<template id="c-rmAnova" data-kind="Statistical test" data-title="Repeated-measures ANOVA" data-tag="Compares 3+ linked measurements on the same units.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Tests whether the means of three or more conditions differ when each unit is measured under <b>every</b> condition (e.g. the same sites at several times).</p>
+<h3>When to use it</h3>
+<ul><li>Same units measured 3 or more times / under 3 or more conditions</li><li>Continuous, approximately normal data</li><li>Assumes <span class="term" data-term="sphericity">sphericity</span> (the variation of differences between each pair of conditions is similar)</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: all condition means are equal.<br>H₁: at least one condition mean is different.</div>
+</section>
+<section data-tab="Maths">
+<p>Total variation is split into three parts:</p>
+<div class="math">\[ SS_{total} = SS_{conditions} + SS_{units} + SS_{error} \]</div>
+<p>Variation between units (some sites are always more polluted) is removed, so it no longer hides the effect of the condition.</p>
+<div class="math">\[ F = \frac{SS_{conditions}/(k-1)}{SS_{error}/\big((n-1)(k-1)\big)} \]</div>
+<p>k = number of conditions, n = number of units. df = (k − 1) and (n − 1)(k − 1).</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Does PM2.5 (µg/m³) near schools differ between morning, midday and evening? Six school sites were each measured at all three times.</p>
+<table class="data"><tr><th>Site</th><th>Morning</th><th>Midday</th><th>Evening</th></tr>
+<tr><td>1</td><td>18</td><td>12</td><td>22</td></tr><tr><td>2</td><td>25</td><td>17</td><td>28</td></tr><tr><td>3</td><td>15</td><td>11</td><td>19</td></tr><tr><td>4</td><td>30</td><td>21</td><td>33</td></tr><tr><td>5</td><td>20</td><td>14</td><td>24</td></tr><tr><td>6</td><td>22</td><td>15</td><td>27</td></tr>
+<tr><th>Mean</th><th>21.7</th><th>15.0</th><th>25.5</th></tr></table>
+<table class="data"><tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th></tr>
+<tr><td>Time of day</td><td>338.8</td><td>2</td><td>169.4</td><td><b>171.3</b></td></tr>
+<tr><td>Sites</td><td>318.9</td><td>5</td><td></td><td></td></tr>
+<tr><td>Error</td><td>9.9</td><td>10</td><td>0.99</td><td></td></tr></table>
+<p>Critical F (2, 10; p = 0.05) = 4.10. 171.3 &gt; 4.10, <b>p &lt; 0.001</b>.</p>
+<div class="box ok"><b>Conclusion:</b> PM2.5 differed significantly with time of day (F(2, 10) = 171.3, p &lt; 0.001), highest in the evening and lowest at midday, matching traffic peaks and boundary-layer mixing. A post-hoc test (paired t-tests with a Bonferroni correction) would show which times differ.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel Analysis ToolPak:</b> Data → Data Analysis → “Anova: Two-Factor Without Replication”. Put units (sites) in rows and conditions in columns. The “Columns” line gives the F and p for the conditions, identical to a one-way repeated-measures ANOVA.</p>
+<p><b>Google Sheets:</b> no built-in ANOVA; use an online calculator.</p>
+<p><b>Online:</b> a repeated-measures ANOVA calculator (e.g. Statistics Kingdom).</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>The ToolPak two-factor-without-replication route does not test or correct for sphericity (no Greenhouse-Geisser). That is usually acceptable at IA level but worth noting as a limitation.</li><li>Non-parametric alternative: Friedman test.</li><li>Post-hoc: pairwise paired t-tests with Bonferroni correction (multiply each p by the number of comparisons).</li></ul>
+</section>
+</template>
+
+<template id="c-indT" data-kind="Statistical test" data-title="Independent (unpaired) t-test" data-tag="Compares the means of two separate groups.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Tests whether the means of two independent groups are significantly different.</p>
+<h3>When to use it</h3>
+<ul><li>Two separate groups (different samples in each)</li><li>Continuous data, each group approximately normal</li><li>Similar variances (spread) in both groups; if not, use Welch’s version</li><li>Ideally at least 5 to 10 values per group</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: there is no difference between the two means (μ₁ = μ₂).<br>H₁: there is a significant difference between the means (μ₁ ≠ μ₂).</div>
+</section>
+<section data-tab="Maths">
+<div class="math">\[ t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{s_p^2\left(\frac{1}{n_1}+\frac{1}{n_2}\right)}} \qquad s_p^2 = \frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2} \]</div>
+<p>\( s_p^2 \) is the pooled variance. df = n₁ + n₂ − 2.</p>
+<p>In words: t = (difference between means) ÷ (how much the means could vary by chance). Big difference + small spread = big t.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Is the time for 500 mL of water to infiltrate soil different in woodland and in grazed grassland?</p>
+<table class="data"><tr><th>Woodland (s)</th><td>42</td><td>38</td><td>51</td><td>45</td><td>40</td><td>47</td><td>36</td><td>44</td><td>49</td><td>43</td></tr>
+<tr><th>Grassland (s)</th><td>65</td><td>58</td><td>72</td><td>61</td><td>69</td><td>55</td><td>63</td><td>70</td><td>60</td><td>67</td></tr></table>
+<ul><li>Woodland: mean 43.5 s, SD 4.7. Grassland: mean 64.0 s, SD 5.6.</li><li>Shapiro-Wilk: p = 0.99 and p = 0.92 ✔ normal. Variances similar ✔.</li><li><b>t = 8.87</b>, df = 18, critical t = 2.10, <b>p &lt; 0.001</b></li></ul>
+<div class="box ok"><b>Conclusion:</b> Water infiltrated significantly faster in woodland than in grassland (t = 8.87, df = 18, p &lt; 0.001), likely due to more root channels, leaf litter and less compaction by grazing animals, reducing surface run-off.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> <code>=T.TEST(range1, range2, 2, 2)</code> gives p (two-tailed, equal variances). Use type <code>3</code> if variances clearly differ (Welch’s t-test).</p>
+<p>Critical t: <code>=T.INV.2T(0.05, n1+n2-2)</code>.</p>
+<p><b>Excel Analysis ToolPak:</b> “t-Test: Two-Sample Assuming Equal Variances” gives t, df and p in one table.</p>
+<p><b>Online:</b> a two-sample t-test calculator (e.g. Statistics Kingdom).</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Many statisticians now recommend Welch’s t-test by default because it performs well whether or not variances are equal.</li><li>A useful rule of thumb: if the larger SD is more than about twice the smaller, use Welch.</li><li>Report means ± SD and show error bars alongside the test.</li></ul>
+</section>
+</template>
+
+<template id="c-anova" data-kind="Statistical test" data-title="One-way ANOVA, then Tukey’s HSD" data-tag="Compares the means of 3 or more separate groups.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p><span class="term" data-term="anova">ANOVA</span> (analysis of variance) tests whether at least one group mean differs from the others. If it is significant, <span class="term" data-term="posthoc">Tukey’s HSD</span> (honestly significant difference) tells you <b>which</b> pairs differ.</p>
+<h3>When to use it</h3>
+<ul><li>Three or more independent groups</li><li>Continuous data, each group approximately normal</li><li>Similar variances across groups</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: all group means are equal.<br>H₁: at least one group mean is different.</div>
+</section>
+<section data-tab="Maths">
+<p>ANOVA compares variation <b>between</b> groups with variation <b>within</b> groups:</p>
+<div class="math">\[ SS_{between} = \sum n_i(\bar{x}_i - \bar{x})^2 \qquad SS_{within} = \sum\sum (x_{ij} - \bar{x}_i)^2 \]</div>
+<div class="math">\[ F = \frac{MS_{between}}{MS_{within}} = \frac{SS_{between}/(k-1)}{SS_{within}/(N-k)} \]</div>
+<p>k = number of groups, N = total number of values. A large F means groups differ more than you would expect from the scatter within them.</p>
+<p><b>Tukey’s HSD:</b> two means differ significantly if their difference is larger than</p>
+<div class="math">\[ HSD = q\sqrt{\frac{MS_{within}}{n}} \]</div>
+<p>where q comes from the studentized range table (k groups, N − k df) and n is the group size.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Does plant species richness per 1 m² quadrat differ between embryo, yellow and grey dunes (psammosere succession)?</p>
+<table class="data"><tr><th>Embryo</th><td>3</td><td>4</td><td>2</td><td>5</td><td>3</td><td>4</td><td>3</td><td>4</td><th>mean 3.50</th></tr>
+<tr><th>Yellow</th><td>6</td><td>8</td><td>7</td><td>9</td><td>7</td><td>6</td><td>8</td><td>7</td><th>mean 7.25</th></tr>
+<tr><th>Grey</th><td>12</td><td>10</td><td>13</td><td>11</td><td>14</td><td>12</td><td>11</td><td>13</td><th>mean 12.00</th></tr></table>
+<p>Shapiro-Wilk: p = 0.52, 0.41, 0.86 ✔ all normal.</p>
+<table class="data"><tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th></tr>
+<tr><td>Between zones</td><td>290.3</td><td>2</td><td>145.2</td><td><b>119.5</b></td></tr>
+<tr><td>Within zones</td><td>25.5</td><td>21</td><td>1.21</td><td></td></tr></table>
+<p>Critical F (2, 21) = 3.47. 119.5 &gt; 3.47, <b>p &lt; 0.001</b>, so go on to Tukey.</p>
+<p>Tukey: q (3, 21) = 3.56, so HSD = 3.56 × √(1.214 / 8) = <b>1.39</b>.</p>
+<table class="data"><tr><th>Pair</th><th>Difference</th><th>&gt; 1.39?</th></tr><tr><td>Yellow − Embryo</td><td>3.75</td><td>✔ significant</td></tr><tr><td>Grey − Yellow</td><td>4.75</td><td>✔ significant</td></tr><tr><td>Grey − Embryo</td><td>8.50</td><td>✔ significant</td></tr></table>
+<div class="box ok"><b>Conclusion:</b> Species richness differed significantly between dune zones (F(2, 21) = 119.5, p &lt; 0.001). Tukey’s HSD showed every zone differed from every other, with richness increasing from embryo to grey dunes as succession improves soil organic matter, moisture retention and shelter.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel Analysis ToolPak:</b> Data → Data Analysis → “Anova: Single Factor”. Select all group columns, tick “Labels in first row”. Excel has no Tukey test built in.</p>
+<p><b>Google Sheets:</b> no built-in ANOVA; use an online calculator.</p>
+<p><b>Online:</b> Statistics Kingdom’s one-way ANOVA calculator gives ANOVA, Tukey HSD, and also runs Shapiro-Wilk and Levene’s test automatically.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Only run post-hoc tests after a significant ANOVA.</li><li>With unequal group sizes the Tukey-Kramer version is used; most software does this automatically.</li><li>If variances are very unequal, Welch’s ANOVA with Games-Howell post-hoc is more appropriate.</li><li>Non-parametric alternative: Kruskal-Wallis with Dunn’s post-hoc test.</li></ul>
+</section>
+</template>
+
+<template id="c-wilcoxon" data-kind="Statistical test" data-title="Wilcoxon signed-rank test" data-tag="Non-parametric test for two paired groups.">
+<section data-tab="Overview">
+<p class="hint">Labelled “Wilcoxon Rank Test” on the original chart; its full name is the Wilcoxon <i>signed-rank</i> test.</p>
+<h3>What it is used for</h3>
+<p>Tests whether paired measurements tend to be higher in one condition than the other, without assuming normality. The non-parametric equivalent of the paired t-test.</p>
+<h3>When to use it</h3>
+<ul><li>Same units measured twice</li><li>Differences not normal, or the data are ordinal (e.g. Likert 1–5)</li><li>At least ~6 non-zero differences</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: the median difference between pairs is zero.<br>H₁: the median difference is not zero.</div>
+</section>
+<section data-tab="Maths">
+<ol><li>Work out each difference d. Discard pairs where d = 0; n = number of non-zero differences.</li><li>Rank the <b>absolute</b> differences |d| from smallest (1) upwards. Ties get the average rank.</li><li>Give each rank the sign of its difference.</li><li>Add the positive ranks (W⁺) and the negative ranks (W⁻).</li></ol>
+<div class="math">\[ W = \min(W^+, W^-) \qquad \text{check: } W^+ + W^- = \frac{n(n+1)}{2} \]</div>
+<div class="box warn">Here a <b>small</b> W is significant: if W ≤ critical value, reject H₀.</div>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Did a plastic-awareness campaign change students’ concern about plastic pollution? Ten students rated concern (1 = none, 5 = very high) before and after.</p>
+<table class="data"><tr><th>Student</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td></tr>
+<tr><th>Before</th><td>2</td><td>3</td><td>2</td><td>4</td><td>3</td><td>1</td><td>2</td><td>3</td><td>2</td><td>3</td></tr>
+<tr><th>After</th><td>4</td><td>4</td><td>3</td><td>4</td><td>5</td><td>3</td><td>2</td><td>4</td><td>4</td><td>3</td></tr>
+<tr><th>d</th><td>+2</td><td>+1</td><td>+1</td><td>0</td><td>+2</td><td>+2</td><td>0</td><td>+1</td><td>+2</td><td>0</td></tr></table>
+<p>Three zeros removed → n = 7. The three “1”s share ranks 1–3 (average 2); the four “2”s share ranks 4–7 (average 5.5).</p>
+<p>W⁺ = 3×2 + 4×5.5 = 28, W⁻ = 0. Check: 7×8/2 = 28 ✔. <b>W = 0</b>.</p>
+<p>Critical W (n = 7, p = 0.05, two-tailed) = 2. 0 ≤ 2, <b>p = 0.016</b>.</p>
+<div class="box ok"><b>Conclusion:</b> Concern about plastic pollution increased significantly after the campaign (median 2.5 → 4; Wilcoxon W = 0, n = 7, p = 0.016). No student’s concern decreased.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> no built-in function. Build columns: d, |d|, <code>=RANK.AVG(|d|, |d|_range, 1)</code> (after removing zeros), then sum ranks where d &gt; 0 with <code>=SUMIF(d_range, "&gt;0", rank_range)</code>. Compare W with a critical value table.</p>
+<p><b>Online:</b> a Wilcoxon signed-rank calculator (e.g. Statistics Kingdom) gives W and p directly.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Software may give slightly different p-values when there are ties or zeros (exact vs normal approximation).</li><li>Alternative for 3+ paired groups that are not normal: Friedman test (not on the chart).</li><li>Likert items are ordinal, so the median, not the mean, is the appropriate summary.</li></ul>
+</section>
+</template>
+
+<template id="c-mann" data-kind="Statistical test" data-title="Mann-Whitney U test" data-tag="Non-parametric test for two independent groups.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Tests whether values in one group tend to be larger than in another, using ranks. The non-parametric equivalent of the independent t-test.</p>
+<h3>When to use it</h3>
+<ul><li>Two independent groups</li><li>Data not normal, skewed, ordinal, or with outliers</li><li>Ideally 5+ values per group (group sizes can differ)</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: there is no difference between the two groups (distributions/medians are the same).<br>H₁: there is a significant difference between the groups.</div>
+</section>
+<section data-tab="Maths">
+<ol><li>Combine both groups and rank all values from smallest (1) to largest. Ties share the average rank.</li><li>Add the ranks for each group: R₁ and R₂.</li></ol>
+<div class="math">\[ U_1 = R_1 - \frac{n_1(n_1+1)}{2} \qquad U_2 = R_2 - \frac{n_2(n_2+1)}{2} \]</div>
+<div class="math">\[ U = \min(U_1, U_2) \qquad \text{check: } U_1 + U_2 = n_1 n_2 \]</div>
+<div class="box warn">A <b>small</b> U is significant: if U ≤ critical value, reject H₀.</div>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Are mayfly nymphs (pollution-sensitive indicators) less abundant below a road-drain outfall than above it? Eight 1-minute kick samples at each site.</p>
+<table class="data"><tr><th>Above</th><td>14</td><td>9</td><td>11</td><td>31</td><td>8</td><td>12</td><td>10</td><td>45</td><th>median 11.5</th></tr>
+<tr><th>Below</th><td>3</td><td>0</td><td>7</td><td>2</td><td>11</td><td>1</td><td>4</td><td>5</td><th>median 3.5</th></tr></table>
+<p>Shapiro-Wilk “above”: p = 0.005 ✘ not normal (skewed by 31 and 45), so use Mann-Whitney.</p>
+<p>Ranking all 16 values: R₁ (above) = 96.5, R₂ (below) = 39.5</p>
+<div class="math">\[ U_1 = 96.5 - 36 = 60.5 \qquad U_2 = 39.5 - 36 = 3.5 \qquad U = 3.5 \]</div>
+<p>Check: 60.5 + 3.5 = 64 = 8 × 8 ✔. Critical U (n₁ = n₂ = 8, p = 0.05, two-tailed) = 13. 3.5 ≤ 13, <b>p = 0.003</b>.</p>
+<div class="box ok"><b>Conclusion:</b> Mayfly nymphs were significantly less abundant below the outfall (median 3.5) than above it (median 11.5) (Mann-Whitney U = 3.5, n₁ = n₂ = 8, p = 0.003), suggesting reduced water quality from road run-off.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> no built-in function. Stack both groups in one column with a group label, rank with <code>=RANK.AVG(value, all_values, 1)</code>, then <code>=SUMIF(group_range, "Above", rank_range)</code> for R₁. Calculate U and compare with a table.</p>
+<p><b>Online:</b> a Mann-Whitney U calculator (e.g. Statistics Kingdom).</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Strictly, Mann-Whitney compares medians only when both distributions have a similar shape; otherwise it tests whether one group tends to have larger values.</li><li>Some software reports the larger U (here scipy reports 60.5); the p-value is the same either way.</li><li>Also called the Wilcoxon rank-sum test, which is easy to confuse with the signed-rank test.</li></ul>
+</section>
+</template>
+
+<template id="c-kruskal" data-kind="Statistical test" data-title="Kruskal-Wallis H test" data-tag="Non-parametric test for 3 or more independent groups.">
+<section data-tab="Overview">
+<h3>What it is used for</h3>
+<p>Tests whether three or more independent groups differ, using ranks. The non-parametric equivalent of one-way ANOVA (an extension of Mann-Whitney to more groups).</p>
+<h3>When to use it</h3>
+<ul><li>Three or more independent groups</li><li>Data not normal, ordinal, or with outliers</li><li>Ideally 5+ values per group</li></ul>
+<h3>Hypotheses</h3>
+<div class="box h">H₀: all groups come from the same distribution (no difference in medians).<br>H₁: at least one group differs.</div>
+</section>
+<section data-tab="Maths">
+<ol><li>Rank all N values together from smallest (1) to largest. Ties share the average rank.</li><li>Add the ranks in each group, Rᵢ.</li></ol>
+<div class="math">\[ H = \frac{12}{N(N+1)}\sum \frac{R_i^2}{n_i} - 3(N+1), \qquad df = k-1 \]</div>
+<p>H is compared with the χ² critical value for k − 1 df. If H ≥ critical value, reject H₀. Software applies a small correction for ties.</p>
+</section>
+<section data-tab="ESS example">
+<p><b>Question:</b> Does the amount of litter (items per 10 m transect) differ between three areas of a park: woodland trail, picnic area and sports field?</p>
+<table class="data"><tr><th>Woodland trail</th><td>2</td><td>5</td><td>1</td><td>3</td><td>4</td><td>0</td><td>2</td><th>median 2</th></tr>
+<tr><th>Picnic area</th><td>8</td><td>12</td><td>6</td><td>15</td><td>9</td><td>7</td><td>30</td><th>median 9</th></tr>
+<tr><th>Sports field</th><td>4</td><td>6</td><td>3</td><td>9</td><td>5</td><td>2</td><td>7</td><th>median 5</th></tr></table>
+<p>Picnic area fails Shapiro-Wilk (p = 0.02, outlier 30), so use Kruskal-Wallis.</p>
+<p>N = 21. Rank sums: R₁ = 36.5, R₂ = 120.5, R₃ = 74.0</p>
+<div class="math">\[ H = \frac{12}{21 \times 22}\left(\frac{36.5^2}{7}+\frac{120.5^2}{7}+\frac{74^2}{7}\right) - 3(22) = 13.1 \]</div>
+<p>(13.2 after tie correction.) df = 2, critical χ² = 5.99. 13.2 &gt; 5.99, <b>p = 0.001</b>.</p>
+<div class="box ok"><b>Conclusion:</b> Litter density differed significantly between park areas (H = 13.2, df = 2, p = 0.001), highest in the picnic area. A Dunn’s post-hoc test would show which pairs of areas differ, informing where extra bins should go.</div>
+</section>
+<section data-tab="How to run">
+<p><b>Excel / Google Sheets:</b> no built-in function. Rank all values with <code>=RANK.AVG(value, all_values, 1)</code>, sum ranks per group with <code>SUMIF</code>, then apply the formula. p-value: <code>=CHISQ.DIST.RT(H, k-1)</code>.</p>
+<p><b>Online:</b> Statistics Kingdom’s Kruskal-Wallis calculator, which also runs Dunn’s post-hoc test.</p>
+</section>
+<section data-tab="Teacher notes">
+<ul><li>Post-hoc options: Dunn’s test, or pairwise Mann-Whitney tests with Bonferroni correction.</li><li>The χ² approximation for H is reasonable when each group has 5+ values.</li></ul>
+</section>
+</template>
+
+<script>
+/* ===================== TREE LAYOUT ===================== */
+const N = {
+ aim:{t:'hex',x:65,y:620,w:112,h:96,lab:['Aim of','test?']},
+ L_rel:{t:'label',p:'aim',x:210,y:110,w:130,lab:['Looking for a','relationship']},
+ scatter:{t:'proc',p:'L_rel',x:357,y:110,w:130,h:60,lab:['Plot x-y','scatter graph']},
+ regression:{t:'proc',p:'scatter',x:525,y:110,w:170,h:60,lab:['Regression','trendline + R²']},
+ L_corr:{t:'label',p:'regression',x:690,y:110,w:120,lab:['Looking for a','correlation']},
+ L_lin:{t:'label',p:'L_corr',x:860,y:55,w:160,lab:['Linear trendline','fits data']},
+ L_mono:{t:'label',p:'L_corr',x:860,y:165,w:160,lab:['Non-linear monotonic','trendline fits data']},
+ pearson:{t:'test',p:'L_lin',x:1090,y:55,w:200,h:62,lab:['Pearson Correlation','Coefficient']},
+ spearman:{t:'test',p:'L_mono',x:1090,y:165,w:200,h:62,lab:['Spearman Rank','Coefficient']},
+ L_diff:{t:'label',p:'aim',x:210,y:620,w:130,lab:['Looking for a','difference']},
+ type:{t:'hex',p:'L_diff',x:357,y:620,w:120,h:96,lab:['Type of','data?']},
+ L_cat:{t:'label',p:'type',x:505,y:320,w:130,lab:['Categorical','(nominal)']},
+ L_cnt:{t:'label',p:'L_cat',x:860,y:275,w:170,lab:['Testing for a difference','between counts']},
+ L_theory:{t:'label',p:'L_cat',x:860,y:375,w:170,lab:['Comparing observations','to a theory']},
+ chiInd:{t:'test',p:'L_cnt',x:1090,y:275,w:200,h:62,lab:['Chi-square Test','for Independence']},
+ chiGOF:{t:'test',p:'L_theory',x:1090,y:375,w:200,h:62,lab:['Chi-square Goodness','of Fit Test']},
+ L_cont:{t:'label',p:'type',x:505,y:620,w:130,lab:['Continuous','normal data']},
+ shapiro:{t:'proc',p:'L_cont',x:652,y:620,w:136,h:66,lab:['Confirm with','Shapiro-Wilk']},
+ L_paired:{t:'label',p:'shapiro',x:800,y:520,w:110,lab:['Paired','(repeated)']},
+ L_p2:{t:'label',p:'L_paired',x:932,y:475,w:88,lab:['2 groups']},
+ L_p3:{t:'label',p:'L_paired',x:932,y:565,w:88,lab:['3+ groups']},
+ pairedT:{t:'test',p:'L_p2',x:1090,y:475,w:200,h:62,lab:['Paired t-Test']},
+ rmAnova:{t:'test',p:'L_p3',x:1090,y:565,w:200,h:62,lab:['ANOVA for','repeated measures']},
+ L_unp:{t:'label',p:'shapiro',x:800,y:720,w:110,lab:['Unpaired','(independent)']},
+ L_u2:{t:'label',p:'L_unp',x:932,y:675,w:88,lab:['2 groups']},
+ L_u3:{t:'label',p:'L_unp',x:932,y:765,w:88,lab:['3+ groups']},
+ indT:{t:'test',p:'L_u2',x:1090,y:675,w:200,h:62,lab:['Independent t-Test']},
+ anova:{t:'test',p:'L_u3',x:1090,y:765,w:200,h:62,lab:['ANOVA, then','Tukey’s HSD']},
+ L_other:{t:'label',p:'type',x:505,y:960,w:130,lab:['Other data','(non-normal)']},
+ L_op:{t:'label',p:'L_other',x:860,y:870,w:170,lab:['2 paired (repeated)','groups']},
+ wilcoxon:{t:'test',p:'L_op',x:1090,y:870,w:200,h:62,lab:['Wilcoxon','Signed-Rank Test']},
+ L_ou:{t:'label',p:'L_other',x:800,y:1005,w:110,lab:['Unpaired','(independent)']},
+ L_ou2:{t:'label',p:'L_ou',x:932,y:960,w:88,lab:['2 groups']},
+ L_ou3:{t:'label',p:'L_ou',x:932,y:1050,w:88,lab:['3+ groups']},
+ mann:{t:'test',p:'L_ou2',x:1090,y:960,w:200,h:62,lab:['Mann-Whitney U Test']},
+ kruskal:{t:'test',p:'L_ou3',x:1090,y:1050,w:200,h:62,lab:['Kruskal-Wallis Test']}
+};
+// which template each node uses
+const TPL = {L_p2:'two',L_u2:'two',L_ou2:'two',L_p3:'three',L_u3:'three',L_ou3:'three'};
+// for shared "2 groups"/"3+ groups" templates, where to go next
+const NEXT = {L_p2:'pairedT',L_u2:'indT',L_ou2:'mann',L_p3:'rmAnova',L_u3:'anova',L_ou3:'kruskal'};
+
+const svg = document.getElementById('tree'), NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+for(const id in N){ const n=N[id]; if(n.t==='label'){ n.h = n.lab.length>1?40:26; } }
+const gE=el('g',{},svg), gN=el('g',{},svg);
+for(const id in N){ const n=N[id]; if(!n.p) continue; const p=N[n.p];
+  const x1=p.x+p.w/2, x2=n.x-n.w/2, mx=(x1+x2)/2;
+  el('path',{d:`M${x1},${p.y} H${mx} V${n.y} H${x2}`,class:'edge',id:'e-'+id},gE);
+}
+function hexPts(w,h){const a=w/2,b=h/2,c=w*0.25;return `${-a},0 ${-a+c},${-b} ${a-c},${-b} ${a},0 ${a-c},${b} ${-a+c},${b}`;}
+for(const id in N){ const n=N[id];
+  const g=el('g',{class:'node '+n.t,id:'n-'+id,tabindex:0,role:'button',transform:`translate(${n.x},${n.y})`},gN);
+  g.setAttribute('aria-label',n.lab.join(' '));
+  if(n.t==='hex') el('polygon',{points:hexPts(n.w,n.h),class:'shape'},g);
+  else el('rect',{x:-n.w/2,y:-n.h/2,width:n.w,height:n.h,rx:n.t==='label'?n.h/2:4,class:'shape'},g);
+  const lh = n.t==='label'?15:18, y0 = -(n.lab.length-1)*lh/2;
+  const tx=el('text',{'text-anchor':'middle','dominant-baseline':'central'},g);
+  n.lab.forEach((s,i)=>{const ts=el('tspan',{x:0,y:y0+i*lh},tx);ts.textContent=s;});
+  g.addEventListener('click',()=>openNode(id));
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openNode(id);}});
+}
+function pathTo(id){const a=[];let c=id;while(c){a.unshift(c);c=N[c].p;}return a;}
+function highlight(id){
+  document.querySelectorAll('.node').forEach(e=>e.classList.remove('on','sel'));
+  document.querySelectorAll('.edge').forEach(e=>e.classList.remove('on'));
+  if(!id) return;
+  pathTo(id).forEach(k=>{document.getElementById('n-'+k).classList.add('on');const e=document.getElementById('e-'+k);if(e)e.classList.add('on');});
+  document.getElementById('n-'+id).classList.add('sel');
+}
+
+/* ===================== DRAWER ===================== */
+const drawer=document.getElementById('drawer'), scrim=document.getElementById('scrim');
+function typeset(node){ if(window.MathJax && MathJax.typesetPromise){ MathJax.typesetPromise([node]).catch(()=>{}); } }
+let current=null;
+function openNode(id){
+  current=id; highlight(id);
+  const tpl=document.getElementById('c-'+(TPL[id]||id)); if(!tpl) return;
+  document.getElementById('dkind').textContent=tpl.dataset.kind;
+  document.getElementById('dtitle').textContent=tpl.dataset.title;
+  document.getElementById('dtag').textContent=tpl.dataset.tag;
+  const cr=document.getElementById('dcrumbs'); cr.innerHTML='Route: ';
+  pathTo(id).forEach((k,i,arr)=>{const a=document.createElement('a');a.textContent=N[k].lab.join(' ');a.onclick=()=>openNode(k);cr.appendChild(a);if(i<arr.length-1)cr.appendChild(document.createTextNode(' › '));});
+  const frag=tpl.content.cloneNode(true), secs=[...frag.querySelectorAll('section[data-tab]')];
+  const tabs=document.getElementById('dtabs'), body=document.getElementById('dbody');
+  tabs.innerHTML=''; body.innerHTML='';
+  tabs.style.display = secs.length>1?'flex':'none';
+  secs.forEach((s,i)=>{
+    const b=document.createElement('button');b.textContent=s.dataset.tab;b.setAttribute('role','tab');b.setAttribute('aria-selected',i===0);
+    b.onclick=()=>{tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected','false'));b.setAttribute('aria-selected','true');body.querySelectorAll('section').forEach(x=>x.hidden=true);s.hidden=false;body.scrollTop=0;};
+    tabs.appendChild(b); s.hidden=i!==0; body.appendChild(s);
+  });
+  // shared 2/3+ templates: inject next button
+  if(NEXT[id]){ const box=body.querySelector('#twoNext,#threeNext'); if(box){const b=document.createElement('button');b.className='btn primary';b.dataset.go=NEXT[id];b.textContent='Use '+N[NEXT[id]].lab.join(' ')+' →';box.appendChild(b);} }
+  body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>openNode(b.dataset.go));
+  wireTerms(body);
+  drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden','false');
+  body.scrollTop=0; typeset(body);
+}
+function closeDrawer(){drawer.classList.remove('open');scrim.classList.remove('open');drawer.setAttribute('aria-hidden','true');}
+document.querySelector('.dclose').onclick=closeDrawer; scrim.onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+
+/* ===================== GLOSSARY ===================== */
+const G = [
+ ['alpha','Significance level (α)','The cut-off probability for deciding significance, usually 0.05 (5%). It is the risk you accept of rejecting H₀ when it is actually true.'],
+ ['h0','Null hypothesis (H₀)','The “nothing is going on” statement: no difference between groups, or no relationship between variables. Tests try to find evidence against it.'],
+ ['h1','Alternative hypothesis (H₁)','The statement you accept if H₀ is rejected: there is a difference or relationship.'],
+ ['p','p-value','The probability of getting results at least as extreme as yours if H₀ were true. p &lt; 0.05 is called significant.'],
+ ['crit','Critical value','The value of a test statistic at the significance level, found in tables using df or n. Compare your calculated statistic with it.'],
+ ['df','Degrees of freedom (df)','The number of values free to vary once certain totals are fixed. Used to choose the right critical value, e.g. n − 1 for a paired t-test.'],
+ ['stat','Test statistic','The single number a test calculates (t, F, χ², r, U, W, H). It summarises how far your data are from what H₀ predicts.'],
+ ['normal','Normal distribution','A symmetrical, bell-shaped distribution where most values cluster around the mean. Many natural measurements (lengths, masses) are roughly normal.'],
+ ['shapiro','Shapiro-Wilk test','A test of whether data are normally distributed. p ≥ 0.05 means no evidence against normality, so parametric tests may be used.'],
+ ['param','Parametric test','A test that uses means and standard deviations and assumes normally distributed data (t-tests, ANOVA, Pearson).'],
+ ['nonparam','Non-parametric test','A test that uses ranks and makes no normality assumption (Wilcoxon, Mann-Whitney, Kruskal-Wallis, Spearman).'],
+ ['rank','Rank','The position of a value when all values are put in order (smallest = 1). Tied values share the average of the ranks they occupy.'],
+ ['median','Median','The middle value when data are in order. Less affected by outliers than the mean.'],
+ ['mean','Mean','The sum of values divided by the number of values (the average).'],
+ ['sd','Standard deviation (SD)','A measure of spread: how far values typically are from the mean. Larger SD = more variable data.'],
+ ['se','Standard error (SE)','SD ÷ √n. Shows how precisely the sample mean estimates the true population mean.'],
+ ['nominal','Nominal (categorical) data','Data in named categories with no order, e.g. species, land-use type, “support/oppose”.'],
+ ['ordinal','Ordinal data','Data in categories with a meaningful order but uneven gaps, e.g. Likert 1–5, ACFOR abundance scale.'],
+ ['continuous','Continuous data','Measured data that can take any value within a range, e.g. temperature, pH, mass.'],
+ ['paired','Paired (repeated) data','Each value in one group is linked to one value in another because both come from the same sampling unit (same site, day or person).'],
+ ['indep','Independent (unpaired) data','Samples in different groups are unrelated; different sites, quadrats or people in each group.'],
+ ['iv','Independent variable','The variable you change or choose (x-axis), e.g. distance from a road.'],
+ ['dv','Dependent variable','The variable you measure (y-axis), e.g. number of lichen species.'],
+ ['corr','Correlation coefficient','A number from −1 to +1 showing the strength and direction of a relationship (Pearson’s r, Spearman’s rₛ).'],
+ ['regression','Regression','Fitting a line or curve to x-y data to describe the relationship and predict y from x.'],
+ ['r2','R² (coefficient of determination)','The proportion of variation in y explained by the trendline, from 0 to 1.'],
+ ['monotonic','Monotonic relationship','As x increases, y always increases (or always decreases), though not necessarily in a straight line.'],
+ ['confound','Confounding variable','A third variable that affects both x and y, making them appear related, e.g. traffic pollution behind “distance from road”.'],
+ ['contingency','Contingency table','A table of counts with one categorical variable in rows and another in columns.'],
+ ['expected','Expected frequency','The count you would expect in a category or cell if H₀ were true.'],
+ ['observed','Observed frequency','The count you actually recorded.'],
+ ['anova','ANOVA','Analysis of variance: compares variation between group means with variation within groups, producing an F value.'],
+ ['posthoc','Post-hoc test','A follow-up test after a significant ANOVA or Kruskal-Wallis to find which specific pairs of groups differ (e.g. Tukey’s HSD, Dunn’s test).'],
+ ['sphericity','Sphericity','An assumption of repeated-measures ANOVA: the variances of the differences between all pairs of conditions are about equal.'],
+ ['tails','One-tailed vs two-tailed','Two-tailed tests look for a difference in either direction (standard). One-tailed tests only look in a direction predicted in advance.'],
+ ['outlier','Outlier','A value much higher or lower than the rest. It can distort means and parametric tests.'],
+ ['typeI','Type I error','Rejecting H₀ when it is true (a false positive). Its probability equals α.'],
+ ['typeII','Type II error','Failing to reject H₀ when it is false (a false negative). More likely with small samples.']
+];
+const GM={}; G.forEach(g=>GM[g[0]]=g);
+const gl=document.getElementById('glosslist');
+G.slice().sort((a,b)=>a[1].localeCompare(b[1])).forEach(g=>{const d=document.createElement('div');d.id='g-'+g[0];d.innerHTML=`<dt>${g[1]}</dt><dd>${g[2]}</dd>`;gl.appendChild(d);});
+document.getElementById('gsearch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();gl.querySelectorAll('div').forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(q));});
+const tip=document.getElementById('tip');
+function wireTerms(root){
+  root.querySelectorAll('.term').forEach(t=>{
+    const g=GM[t.dataset.term]; if(!g) return; t.tabIndex=0;
+    const show=()=>{tip.innerHTML=`<b>${g[1]}</b><br>${g[2]}`;const r=t.getBoundingClientRect();tip.style.left=Math.min(r.left,innerWidth-340)+'px';tip.style.top=(r.bottom+8)+'px';tip.classList.add('show');};
+    const hide=()=>tip.classList.remove('show');
+    t.onmouseenter=show;t.onfocus=show;t.onmouseleave=hide;t.onblur=hide;
+    t.onclick=()=>{hide();closeDrawer();showView('v-gloss');const d=document.getElementById('g-'+g[0]);document.getElementById('gsearch').value='';gl.querySelectorAll('div').forEach(x=>x.hidden=false);d.scrollIntoView({behavior:'smooth',block:'center'});d.classList.add('flash');setTimeout(()=>d.classList.remove('flash'),1600);};
+  });
+}
+wireTerms(document);
+
+/* ===================== VIEWS ===================== */
+function showView(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));if(v==='v-basics')typeset(document.getElementById('v-basics'));}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+
+/* ===================== WIZARD ===================== */
+const Q = {
+ start:{q:'What does your research question ask?',h:'Look at your independent variable: a number on a scale usually means relationship; groups/categories usually mean difference.',o:[
+   ['Does one variable change as another changes?','e.g. lichen species vs distance from road','rel'],
+   ['Is there a difference between groups, sites or times?','e.g. DO upstream vs downstream','diff']]},
+ rel:{q:'Plot a scatter graph and add a trendline. What shape is the pattern?',h:'Use a linear trendline first and check R². Then try a curved trendline.',o:[
+   ['Roughly a straight line','Linear trendline fits well; both variables continuous and roughly normal','=pearson'],
+   ['Curved, but always rising (or always falling)','Or the data are ranks/scores, not normal, or have outliers','=spearman'],
+   ['Goes up then down (or no pattern)','Neither test suits a hump-shaped pattern','none_rel']]},
+ none_rel:{end:true,html:'<p>Neither Pearson nor Spearman is suitable for a hump-shaped (non-monotonic) pattern, and a random scatter suggests no relationship. Options: describe the pattern with a polynomial trendline and R², split x into groups and compare them with a difference test, or discuss with your teacher.</p>'},
+ diff:{q:'What kind of data did you record?',h:'Think about one single observation in your data set.',o:[
+   ['Counts in categories','e.g. how many people chose support / neutral / oppose','cat'],
+   ['Measurements on a continuous scale','e.g. mg/L, cm, °C, seconds','cont'],
+   ['Ranks, scores or skewed counts','e.g. Likert 1–5, ACFOR, invertebrates per kick sample','other']]},
+ cat:{q:'What are you comparing your counts with?',o:[
+   ['Another categorical variable (a table of rows and columns)','e.g. opinion by age group','=chiInd'],
+   ['A prediction or theory (one row of counts)','e.g. even spread across zones','=chiGOF']]},
+ cont:{q:'Run Shapiro-Wilk on each group (or on the differences, if paired). Is p ≥ 0.05 for all?',h:'p ≥ 0.05 means the data can be treated as normal.',o:[
+   ['Yes, all p ≥ 0.05','Data are normal enough for a parametric test','norm'],
+   ['No, at least one p < 0.05','Data are not normal','other']]},
+ norm:{q:'Are your groups paired or independent?',o:[
+   ['Paired: same units measured each time','e.g. same 8 days at both sites','np'],
+   ['Independent: different samples in each group','e.g. different quadrats in each zone','ni']]},
+ np:{q:'How many conditions or groups?',o:[['2','','=pairedT'],['3 or more','','=rmAnova']]},
+ ni:{q:'How many groups?',o:[['2','','=indT'],['3 or more','','=anova']]},
+ other:{q:'Are your groups paired or independent?',o:[
+   ['Paired: same units measured each time','e.g. same students before and after','op'],
+   ['Independent: different samples in each group','','oi']]},
+ op:{q:'How many conditions?',o:[['2','','=wilcoxon'],['3 or more','','friedman']]},
+ friedman:{end:true,html:'<p>Use the <b>Friedman test</b>, the non-parametric version of repeated-measures ANOVA. It is not on the chart. Online calculators (e.g. Statistics Kingdom) run it, with a post-hoc test if significant.</p>'},
+ oi:{q:'How many groups?',o:[['2','','=mann'],['3 or more','','=kruskal']]}
+};
+const wiz=document.getElementById('wizard'); let trail=[];
+function renderWiz(key){
+  const s=Q[key]; let h='';
+  if(trail.length) h+=`<div class="trail">${trail.map(t=>t.a).join(' › ')}</div>`;
+  if(s.end){ h+=`<div class="result">${s.html}</div>`; }
+  else {
+    h+=`<p class="q">${s.q}</p>${s.h?`<p class="hint">${s.h}</p>`:''}<div class="opts">`;
+    s.o.forEach((o,i)=>h+=`<button class="opt" data-i="${i}"><b>${o[0]}</b>${o[1]?`<span>${o[1]}</span>`:''}</button>`);
+    h+='</div>';
+  }
+  h+=`<div class="nextbtns" style="margin-top:14px">${trail.length?'<button class="btn" id="wback">← Back</button>':''}<button class="btn" id="wrestart">Start again</button></div>`;
+  wiz.innerHTML=h;
+  if(!s.end) wiz.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const o=s.o[+b.dataset.i];trail.push({k:key,a:o[0]});if(o[2][0]==='=')finish(o[2].slice(1));else renderWiz(o[2]);});
+  const bk=document.getElementById('wback'); if(bk) bk.onclick=()=>{const t=trail.pop();renderWiz(t.k);};
+  document.getElementById('wrestart').onclick=()=>{trail=[];renderWiz('start');};
+}
+function finish(id){
+  const tpl=document.getElementById('c-'+id);
+  wiz.innerHTML=`<div class="trail">${trail.map(t=>t.a).join(' › ')}</div><div class="result"><div class="hint" style="margin:0">Recommended test</div><h2 style="margin:2px 0 6px">${tpl.dataset.title}</h2><p style="margin:0 0 10px">${tpl.dataset.tag}</p><div class="nextbtns"><button class="btn primary" id="wopen">Open full explanation and example</button><button class="btn" id="wshow">Show on tree</button></div></div><div class="nextbtns" style="margin-top:14px"><button class="btn" id="wback">← Back</button><button class="btn" id="wrestart">Start again</button></div>`;
+  document.getElementById('wopen').onclick=()=>openNode(id);
+  document.getElementById('wshow').onclick=()=>{showView('v-tree');highlight(id);document.getElementById('n-'+id).scrollIntoView({behavior:'smooth',block:'center',inline:'center'});};
+  document.getElementById('wback').onclick=()=>{const t=trail.pop();renderWiz(t.k);};
+  document.getElementById('wrestart').onclick=()=>{trail=[];renderWiz('start');};
+}
+renderWiz('start');
+</script>
+</body>
+</html>
